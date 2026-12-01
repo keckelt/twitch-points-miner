@@ -133,7 +133,7 @@ pub async fn set_viewership(
         .await?;
 
     if !res.status().is_success() {
-        return Err(eyre!("Failed to set viewership"));
+        return Err(eyre!("Failed to set viewership: HTTP {}", res.status()));
     }
 
     Ok(())

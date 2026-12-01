@@ -840,7 +840,7 @@ mod watch_stream {
             if let Err(err) = inner(&pubsub, &mut watch_streak, use_watch_streak, &live_event).await
             {
                 if err.to_string() != "Spade URL not set" {
-                    error!("watch_streams {err}");
+                    error!("watch_streams {err:#}");
                 }
             }
 
@@ -976,7 +976,7 @@ mod update_spade_url {
         let base_url = { pubsub.read().await.base_url.clone() };
         loop {
             if let Err(err) = inner(&pubsub, &base_url).await {
-                error!("update_spade_url {err}");
+                error!("update_spade_url {err:#}");
             }
 
             sleep(Duration::from_secs(120)).await
