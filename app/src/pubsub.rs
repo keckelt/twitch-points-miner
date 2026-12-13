@@ -765,6 +765,8 @@ mod watch_stream {
 
         if streamers.is_empty() {
             trace!("No streamer found");
+            // Nobody is live: do not keep showing the last streamer as "mining now"
+            pubsub.write().await.watching.clear();
             return Ok(());
         }
 
