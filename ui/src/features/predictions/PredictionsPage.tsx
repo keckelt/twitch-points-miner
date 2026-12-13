@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Select, Stack, Title } from "@mantine/core";
+import { Select, Stack, Tabs, Title } from "@mantine/core";
 
 import { useLiveStreamers } from "../../api/queries";
 import { EmptyState, ErrorState, LoadingState } from "../../components/States";
 import { PredictionCard } from "./PredictionCard";
+import { PredictionHistory } from "./PredictionHistory";
 
-export function PredictionsPage() {
+/** Open predictions of the streamers that are live right now. */
+function OpenPredictions() {
   const live = useLiveStreamers();
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -39,8 +41,6 @@ export function PredictionsPage() {
 
   return (
     <Stack gap="md">
-      <Title order={4}>Predictions</Title>
-
       {options.length === 0 ? (
         <EmptyState message="No streamers are live right now." />
       ) : (
@@ -68,6 +68,28 @@ export function PredictionsPage() {
           )}
         </>
       )}
+    </Stack>
+  );
+}
+
+export function PredictionsPage() {
+  return (
+    <Stack gap="md">
+      <Title order={4}>Predictions</Title>
+
+      <Tabs defaultValue="open" keepMounted={false}>
+        <Tabs.List>
+          <Tabs.Tab value="open">Open</Tabs.Tab>
+          <Tabs.Tab value="history">History</Tabs.Tab>
+        </Tabs.List>
+
+        <Tabs.Panel value="open" pt="md">
+          <OpenPredictions />
+        </Tabs.Panel>
+        <Tabs.Panel value="history" pt="md">
+          <PredictionHistory />
+        </Tabs.Panel>
+      </Tabs>
     </Stack>
   );
 }
