@@ -639,6 +639,10 @@ async fn update_stream_metadata(pubsub: Arc<RwLock<PubSub>>, channel_id: u32) ->
         .get_mut(&UserId::from_str(&channel_id.to_string()).unwrap())
         .context("Streamer does not exist")?;
     streamer.info = metadata[0].clone().unwrap().1;
+    debug!(
+        "Updated stream metadata for {}: live={}, broadcast_id={:?}",
+        streamer.info.channel_name, streamer.info.live, streamer.info.broadcast_id
+    );
     Ok(())
 }
 
@@ -729,6 +733,10 @@ pub fn prediction_logic(streamer: &StreamerState, event_id: &str) -> Result<Opti
 mod watch_stream {
     use super::*;
 
+    fn channel_names<'a>(items: impl Iterator<Item = &'a StreamerState>) -> Vec<String> {
+        items.map(|x| x.info.channel_name.clone()).collect()
+    }
+
     pub async fn inner(
         pubsub: &Arc<RwLock<PubSub>>,
         watch_streak: &mut Vec<(UserId, i32)>,
@@ -736,13 +744,15 @@ mod watch_stream {
         live_event: &Receiver<UserId>,
     ) -> Result<()> {
         if use_watch_streak {
-            let live = live_event
-                .drain()
-                .map(|x| (x, 0))
-                .filter(|x| !watch_streak.iter().any(|y| y.0 == x.0))
-                .collect::<Vec<_>>();
-
-            watch_streak.extend(live);
+            for id in live_event.drain() {
+                // A stream that comes back after a short drop starts its streak window again,
+                // otherwise the old window would run out while the stream was offline.
+                match watch_streak.iter_mut().find(|x| x.0 == id) {
+                    Some(entry) => entry.1 = 0,
+                    None => watch_streak.push((id.clone(), 0)),
+                }
+                debug!("Watch streak window started for channel {}", id.as_str());
+            }
         }
 
         let (streamers, user_id, user_name, spade_url, config) = {
@@ -797,19 +807,36 @@ mod watch_stream {
         // Just to allow the reference to live
         #[allow(unused_assignments)]
         let mut streak_entry = None;
-        let mut entry = watch_streak.iter_mut().take(1);
-        if let Some(entry) = entry.next() {
+        // Only a streamer that is live right now can use up its streak window. Entries of
+        // streamers that dropped offline wait until the stream is back.
+        let live_streak = watch_streak
+            .iter_mut()
+            .find(|x| streamers.iter().any(|y| y.0 == x.0));
+        if let Some(entry) = live_streak {
             entry.1 += 1;
-            let s = pubsub.read().await.streamers.get(&entry.0).unwrap().clone();
-            streak_entry = Some((entry.0.clone(), s));
-            watch_items.insert(0, streak_entry.as_ref().unwrap());
+            if let Some(s) = streamers.iter().find(|y| y.0 == entry.0).map(|y| y.1.clone()) {
+                streak_entry = Some((entry.0.clone(), s));
+                watch_items.insert(0, streak_entry.as_ref().unwrap());
+            }
         }
 
         watch_items = remove_duplicates_in_place(watch_items, |a, b| a.0.eq(&b.0));
+        let max_watching = config.max_watching.unwrap_or(2);
         {
-            pubsub.write().await.watching = watch_items.iter().map(|x| x.1.clone()).collect();
+            let now = channel_names(watch_items.iter().take(max_watching).map(|x| &x.1));
+            let mut writer = pubsub.write().await;
+            let before = channel_names(writer.watching.iter().take(max_watching));
+            if before != now {
+                let streak = watch_streak
+                    .iter()
+                    .find(|x| watch_items.first().is_some_and(|w| w.0 == x.0))
+                    .map(|x| format!(", streak window cycle {}/31", x.1))
+                    .unwrap_or_default();
+                debug!("Watching now: {now:?} (was {before:?}{streak})");
+            }
+            writer.watching = watch_items.iter().map(|x| x.1.clone()).collect();
         }
-        for (id, streamer) in watch_items.into_iter().take(config.max_watching.unwrap_or(2)) {
+        for (id, streamer) in watch_items.into_iter().take(max_watching) {
             trace!("Watching {}", streamer.info.channel_name);
             api::set_viewership(
                 user_name.clone(),
@@ -825,6 +852,9 @@ mod watch_stream {
             ))?;
         }
 
+        for (id, _) in watch_streak.iter().filter(|x| x.1 >= 31) {
+            debug!("Watch streak window finished for channel {}", id.as_str());
+        }
         *watch_streak = watch_streak.drain(..).filter(|x| x.1 < 31).collect();
         Ok(())
     }
