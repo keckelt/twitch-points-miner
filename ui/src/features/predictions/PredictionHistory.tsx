@@ -134,7 +134,7 @@ function HistoryItem({ entry, name }: { entry: HistoryEntry; name: string }) {
 /** Past predictions the miner bet on, read from the analytics timeline. */
 export function PredictionHistory() {
   const appState = useAppState();
-  const [range, setRange] = useState<Range>("30");
+  const [range, setRange] = useState<Range>("7");
   const [channel, setChannel] = useState<string>("all");
   const [limit, setLimit] = useState(PAGE_SIZE);
 

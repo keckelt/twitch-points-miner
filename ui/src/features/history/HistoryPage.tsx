@@ -79,7 +79,8 @@ export function HistoryPage() {
   const names = useMemo(() => new Map(allChannels.map((c) => [c.id, c.name])), [allChannels]);
   // Colours depend on all channels, not the selection, so a line keeps its colour.
   const styles = useMemo(() => assignChannelColors(allChannels.map((c) => c.id)), [allChannels]);
-  const topFive = useMemo(() => allChannels.slice(0, 5).map((c) => c.id), [allChannels]);
+  const allIds = useMemo(() => allChannels.map((c) => c.id), [allChannels]);
+  const topFive = useMemo(() => allIds.slice(0, 5), [allIds]);
 
   // Channel selection lives in the URL so dashboard cards can deep-link here.
   const selected = useMemo(() => {
@@ -93,8 +94,8 @@ export function HistoryPage() {
       // An empty parameter means "nothing selected" on purpose.
       if (ids.length || param === "") return ids;
     }
-    return topFive;
-  }, [searchParams, names, topFive]);
+    return allIds;
+  }, [searchParams, names, allIds]);
 
   const setSelected = (ids: number[]) => {
     const next = new URLSearchParams(searchParams);
@@ -190,11 +191,7 @@ export function HistoryPage() {
                 <Button size="compact-xs" variant="default" onClick={() => setSelected(topFive)}>
                   Top 5
                 </Button>
-                <Button
-                  size="compact-xs"
-                  variant="default"
-                  onClick={() => setSelected(allChannels.map((c) => c.id))}
-                >
+                <Button size="compact-xs" variant="default" onClick={() => setSelected(allIds)}>
                   All
                 </Button>
                 <Button size="compact-xs" variant="default" onClick={() => setSelected([])}>
@@ -235,8 +232,7 @@ export function HistoryPage() {
             </Chip.Group>
 
             <Text size="xs" c="dimmed">
-              Tap a channel to show or hide its line. Pre-selected: the 5 channels with the most
-              points.
+              Tap a channel to show or hide its line. All channels are shown by default.
             </Text>
           </Stack>
         </Stack>
