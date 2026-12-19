@@ -25,10 +25,50 @@ const PALETTE = [
 /** Prediction outcomes in Twitch's own order: outcome 1 blue, outcome 2 pink. */
 const OUTCOMES = ["#3d7dff", "#ff2f92", "#d9a13b", "#35c39a", "#8f7ff5", "#e2593f"];
 
-export function channelColor(channelId: number): string {
-  // Multiply to spread small consecutive ids across the palette.
-  const index = Math.abs(channelId * 2654435761) % PALETTE.length;
-  return PALETTE[index];
+/**
+ * Line colours for the history chart, chosen to be far apart in hue and
+ * lightness on the dark background. They are handed out by rank (see
+ * `assignChannelColors`), so no two channels share a colour while there are
+ * fewer channels than colours.
+ */
+const CHANNEL_COLORS = [
+  "#f5b82e", // amber
+  "#4c8dff", // blue
+  "#ff4d94", // pink
+  "#2fd1a0", // mint
+  "#ff7043", // orange
+  "#a07cff", // violet
+  "#29c7e6", // cyan
+  "#b5d334", // lime
+  "#ececec", // white
+  "#c0763a", // copper
+  "#6fd36b", // green
+  "#d96bd8", // orchid
+  "#8aa4c8", // steel
+];
+
+export interface ChannelStyle {
+  color: string;
+  /** Beyond the last colour the palette repeats, so those lines are dashed. */
+  dashed: boolean;
+}
+
+/**
+ * Give every channel its own colour. The rank comes from the sorted ids of
+ * *all* known channels (not just the selected ones), so a channel keeps its
+ * colour while the selection changes.
+ */
+export function assignChannelColors(channelIds: number[]): Map<number, ChannelStyle> {
+  const sorted = channelIds.toSorted((a, b) => a - b);
+  return new Map(
+    sorted.map((id, rank) => [
+      id,
+      {
+        color: CHANNEL_COLORS[rank % CHANNEL_COLORS.length],
+        dashed: rank >= CHANNEL_COLORS.length,
+      },
+    ]),
+  );
 }
 
 /**

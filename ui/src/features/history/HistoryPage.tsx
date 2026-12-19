@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import {
+  Button,
   Card,
+  Chip,
   Group,
-  MultiSelect,
   SegmentedControl,
   SimpleGrid,
   Stack,
@@ -17,7 +18,7 @@ import { useAppState, useTimeline } from "../../api/queries";
 import { daysAgo, hoursAgo, parseNaiveLocal, startOfYear, toRfc3339 } from "../../api/time";
 import { EmptyState, ErrorState, LoadingState } from "../../components/States";
 import { PointsDelta } from "../../components/StatusIndicators";
-import { channelColor } from "../../lib/colors";
+import { assignChannelColors } from "../../lib/colors";
 import { HistoryChart, type HistoryMode } from "./HistoryChart";
 
 type RangePreset = "24h" | "7d" | "30d" | "90d" | "180d" | "ytd" | "custom";
@@ -76,24 +77,28 @@ export function HistoryPage() {
   }, [appState.data]);
 
   const names = useMemo(() => new Map(allChannels.map((c) => [c.id, c.name])), [allChannels]);
+  // Colours depend on all channels, not the selection, so a line keeps its colour.
+  const styles = useMemo(() => assignChannelColors(allChannels.map((c) => c.id)), [allChannels]);
+  const topFive = useMemo(() => allChannels.slice(0, 5).map((c) => c.id), [allChannels]);
 
   // Channel selection lives in the URL so dashboard cards can deep-link here.
   const selected = useMemo(() => {
     const param = searchParams.get("channels");
-    if (param) {
+    if (param !== null) {
       const ids = param
         .split(",")
+        .filter(Boolean)
         .map(Number)
         .filter((id) => names.has(id));
-      if (ids.length) return ids;
+      // An empty parameter means "nothing selected" on purpose.
+      if (ids.length || param === "") return ids;
     }
-    return allChannels.slice(0, 5).map((c) => c.id);
-  }, [searchParams, allChannels, names]);
+    return topFive;
+  }, [searchParams, names, topFive]);
 
   const setSelected = (ids: number[]) => {
     const next = new URLSearchParams(searchParams);
-    if (ids.length) next.set("channels", ids.join(","));
-    else next.delete("channels");
+    next.set("channels", ids.join(","));
     setSearchParams(next, { replace: true });
   };
 
@@ -176,16 +181,64 @@ export function HistoryPage() {
             />
           )}
 
-          <MultiSelect
-            size="sm"
-            label="Channels"
-            placeholder={selected.length ? undefined : "Pick at least one channel"}
-            searchable
-            clearable
-            data={allChannels.map((c) => ({ value: String(c.id), label: c.name }))}
-            value={selected.map(String)}
-            onChange={(values) => setSelected(values.map(Number))}
-          />
+          <Stack gap={6}>
+            <Group justify="space-between" align="center">
+              <Text size="sm" fw={500}>
+                Channels
+              </Text>
+              <Group gap={4}>
+                <Button size="compact-xs" variant="default" onClick={() => setSelected(topFive)}>
+                  Top 5
+                </Button>
+                <Button
+                  size="compact-xs"
+                  variant="default"
+                  onClick={() => setSelected(allChannels.map((c) => c.id))}
+                >
+                  All
+                </Button>
+                <Button size="compact-xs" variant="default" onClick={() => setSelected([])}>
+                  None
+                </Button>
+              </Group>
+            </Group>
+
+            <Chip.Group
+              multiple
+              value={selected.map(String)}
+              onChange={(values) => setSelected(values.map(Number))}
+            >
+              <Group gap={6}>
+                {allChannels.map((c) => (
+                  <Chip
+                    key={c.id}
+                    value={String(c.id)}
+                    size="xs"
+                    variant="outline"
+                    color={styles.get(c.id)?.color}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <span
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: "50%",
+                          background: styles.get(c.id)?.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      {c.name}
+                    </span>
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
+
+            <Text size="xs" c="dimmed">
+              Tap a channel to show or hide its line. Pre-selected: the 5 channels with the most
+              points.
+            </Text>
+          </Stack>
         </Stack>
       </Card>
 
@@ -201,6 +254,7 @@ export function HistoryPage() {
             rows={timeline.data ?? []}
             mode={mode}
             names={names}
+            styles={styles}
             since={since}
             height={isSmallUp ? 420 : 280}
             showSlider={isSmallUp}
@@ -221,7 +275,7 @@ export function HistoryPage() {
                         width: 8,
                         height: 8,
                         borderRadius: "50%",
-                        background: channelColor(entry.id),
+                        background: styles.get(entry.id)?.color,
                         flexShrink: 0,
                       }}
                     />

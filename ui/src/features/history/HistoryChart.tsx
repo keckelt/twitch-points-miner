@@ -3,7 +3,7 @@ import type { EChartsOption } from "echarts";
 
 import { EChart } from "../../components/EChart";
 import { useChartTheme } from "../../lib/useChartTheme";
-import { channelColor } from "../../lib/colors";
+import type { ChannelStyle } from "../../lib/colors";
 import { formatDateTime, formatDelta, formatPoints } from "../../lib/format";
 import { parseNaiveLocal } from "../../api/time";
 import type { PointsInfo, TimelineResult } from "../../api/types";
@@ -15,6 +15,8 @@ interface HistoryChartProps {
   mode: HistoryMode;
   /** Channel id to display name. */
   names: Map<number, string>;
+  /** Channel id to line colour. */
+  styles: Map<number, ChannelStyle>;
   /** Rows before this instant are context for the LAG delta only. */
   since: Date;
   height: number;
@@ -29,7 +31,15 @@ function describeReason(info: PointsInfo, predictionTitle: string | null): strin
   return predictionTitle ? `Prediction - ${predictionTitle}` : "Prediction";
 }
 
-export function HistoryChart({ rows, mode, names, since, height, showSlider }: HistoryChartProps) {
+export function HistoryChart({
+  rows,
+  mode,
+  names,
+  styles,
+  since,
+  height,
+  showSlider,
+}: HistoryChartProps) {
   const chart = useChartTheme();
 
   const option = useMemo<EChartsOption>(() => {
@@ -48,15 +58,22 @@ export function HistoryChart({ rows, mode, names, since, height, showSlider }: H
         else byChannel.set(row.point.channel_id, [entry]);
       }
 
-      series = [...byChannel.entries()].map(([channelId, data]) => ({
-        type: "line" as const,
-        name: names.get(channelId) ?? String(channelId),
-        data,
-        showSymbol: false,
-        connectNulls: false,
-        lineStyle: { width: 2, color: channelColor(channelId) },
-        itemStyle: { color: channelColor(channelId) },
-      }));
+      series = [...byChannel.entries()].map(([channelId, data]) => {
+        const style = styles.get(channelId);
+        return {
+          type: "line" as const,
+          name: names.get(channelId) ?? String(channelId),
+          data,
+          showSymbol: false,
+          connectNulls: false,
+          lineStyle: {
+            width: 2,
+            color: style?.color,
+            type: style?.dashed ? ("dashed" as const) : ("solid" as const),
+          },
+          itemStyle: { color: style?.color },
+        };
+      });
     } else {
       // Cumulative gain across all selected channels. Summing raw balances would
       // jump whenever a channel joins the set, so sum the deltas instead.
@@ -140,7 +157,7 @@ export function HistoryChart({ rows, mode, names, since, height, showSlider }: H
       ],
       series,
     };
-  }, [rows, mode, names, since, chart, showSlider]);
+  }, [rows, mode, names, styles, since, chart, showSlider]);
 
   return <EChart option={option} height={height} replaceMerge={["series"]} />;
 }
