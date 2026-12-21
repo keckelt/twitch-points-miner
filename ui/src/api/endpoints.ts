@@ -115,6 +115,11 @@ export function saveStreamerConfig(channelName: string, config: ConfigType): Pro
   });
 }
 
+/** Streamer names in config file order, which is the fallback watch order. */
+export function getStreamerOrder(signal?: AbortSignal): Promise<string[]> {
+  return requestJson<string[]>("/api/config/streamer_order", { signal });
+}
+
 export function getWatchPriority(signal?: AbortSignal): Promise<string[]> {
   return requestJson<string[]>("/api/config/watch_priority", { signal });
 }

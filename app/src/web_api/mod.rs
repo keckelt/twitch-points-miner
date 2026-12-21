@@ -33,7 +33,7 @@ use utoipa_swagger_ui::SwaggerUi;
 
 use crate::{
     analytics::{Analytics, AnalyticsWrapper},
-    pubsub::PubSub,
+    pubsub::{PubSub, WatchReason},
 };
 
 mod analytics;
@@ -87,7 +87,7 @@ pub async fn get_api_server(
         ),
         components(
             schemas(
-                PubSub, StreamerState, StreamerConfigRefWrapper, ConfigTypeRef, StreamerConfig, PredictionConfig, StreamerInfo, Event,
+                PubSub, WatchReason, StreamerState, StreamerConfigRefWrapper, ConfigTypeRef, StreamerConfig, PredictionConfig, StreamerInfo, Event,
                 Filter, Strategy, UserId, Game, Detailed, Timestamp, DefaultPrediction, DetailedOdds, Points, OddsComparisonType, LogQuery
             ),
         ),

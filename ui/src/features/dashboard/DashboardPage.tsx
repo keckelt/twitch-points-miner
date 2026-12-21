@@ -92,9 +92,16 @@ export function DashboardPage() {
               const channel = data.channels.find((c) => c.name === name);
               return (
                 <Group key={name} justify="space-between" wrap="nowrap">
-                  <Text size="sm" fw={500} truncate>
-                    {name}
-                  </Text>
+                  <Stack gap={0} style={{ minWidth: 0 }}>
+                    <Text size="sm" fw={500} truncate>
+                      {name}
+                    </Text>
+                    {data.miningReasons[name] && (
+                      <Text size="xs" c="dimmed">
+                        {data.miningReasons[name]}
+                      </Text>
+                    )}
+                  </Stack>
                   {channel && (
                     <Text className="tpm-num" size="sm" c="dimmed">
                       {formatPoints(channel.points)}

@@ -36,6 +36,17 @@ use crate::analytics::{
     AnalyticsWrapper,
 };
 
+/// Why a streamer is on the watch list right now.
+#[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
+pub enum WatchReason {
+    /// The stream just started and is in its watch streak window.
+    Streak,
+    /// Position in `watch_priority`, starting at 1.
+    Priority(usize),
+    /// Position in the config file, starting at 1.
+    ConfigOrder(usize),
+}
+
 #[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
 pub struct PubSub {
     #[serde(skip)]
@@ -60,6 +71,8 @@ pub struct PubSub {
     #[serde(skip)]
     pub analytics_tx: Sender<analytics::Request>,
     pub watching: Vec<StreamerState>,
+    /// One entry per item in `watching`, in the same order.
+    pub watching_reasons: Vec<WatchReason>,
     #[serde(skip)]
     pub raids: HashSet<String>,
 }
@@ -144,6 +157,7 @@ impl PubSub {
             gql,
             base_url: base_url.to_string(),
             watching: Vec::new(),
+            watching_reasons: Vec::new(),
             raids: HashSet::new(),
         })
     }
@@ -168,6 +182,7 @@ impl PubSub {
             base_url: Default::default(),
             ws_tx,
             watching: Default::default(),
+            watching_reasons: Default::default(),
             raids: HashSet::new(),
         }
     }
@@ -776,7 +791,9 @@ mod watch_stream {
         if streamers.is_empty() {
             trace!("No streamer found");
             // Nobody is live: do not keep showing the last streamer as "mining now"
-            pubsub.write().await.watching.clear();
+            let mut writer = pubsub.write().await;
+            writer.watching.clear();
+            writer.watching_reasons.clear();
             return Ok(());
         }
 
@@ -822,6 +839,20 @@ mod watch_stream {
 
         watch_items = remove_duplicates_in_place(watch_items, |a, b| a.0.eq(&b.0));
         let max_watching = config.max_watching.unwrap_or(2);
+        let streak_id = streak_entry.as_ref().map(|x| x.0.clone());
+        let reasons = watch_items
+            .iter()
+            .map(|item| {
+                let name = item.1.info.channel_name.as_str();
+                if streak_id.as_ref() == Some(&item.0) {
+                    WatchReason::Streak
+                } else if let Some(pos) = watch_priority.iter().position(|x| x == name) {
+                    WatchReason::Priority(pos + 1)
+                } else {
+                    WatchReason::ConfigOrder(config.streamers.get_index_of(name).map_or(0, |i| i + 1))
+                }
+            })
+            .collect::<Vec<_>>();
         {
             let now = channel_names(watch_items.iter().take(max_watching).map(|x| &x.1));
             let mut writer = pubsub.write().await;
@@ -835,6 +866,7 @@ mod watch_stream {
                 debug!("Watching now: {now:?} (was {before:?}{streak})");
             }
             writer.watching = watch_items.iter().map(|x| x.1.clone()).collect();
+            writer.watching_reasons = reasons;
         }
         for (id, streamer) in watch_items.into_iter().take(max_watching) {
             trace!("Watching {}", streamer.info.channel_name);

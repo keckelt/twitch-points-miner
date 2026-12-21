@@ -17,6 +17,7 @@ export const keys = {
   live: ["live"] as const,
   presets: ["presets"] as const,
   watchPriority: ["watchPriority"] as const,
+  streamerOrder: ["streamerOrder"] as const,
   maxWatching: ["maxWatching"] as const,
   watchStreak: ["watchStreak"] as const,
   timeline: (req: TimelineRequest) =>
@@ -65,6 +66,13 @@ export function useWatchPriority() {
   });
 }
 
+export function useStreamerOrder() {
+  return useQuery({
+    queryKey: keys.streamerOrder,
+    queryFn: ({ signal }) => api.getStreamerOrder(signal),
+  });
+}
+
 export function useMaxWatching() {
   return useQuery({
     queryKey: keys.maxWatching,
@@ -98,7 +106,7 @@ export function useMineStreamer() {
   return useMutation({
     mutationFn: ({ name, config }: { name: string; config: ConfigType }) =>
       api.mineStreamer(name, config),
-    onSuccess: () => invalidate(client, keys.appState, keys.live),
+    onSuccess: () => invalidate(client, keys.appState, keys.live, keys.streamerOrder),
   });
 }
 
@@ -107,7 +115,8 @@ export function useRemoveStreamer() {
   return useMutation({
     mutationFn: (name: string) => api.removeStreamer(name),
     // Removing a streamer can also drop it from the watch priority list.
-    onSuccess: () => invalidate(client, keys.appState, keys.live, keys.watchPriority),
+    onSuccess: () =>
+      invalidate(client, keys.appState, keys.live, keys.watchPriority, keys.streamerOrder),
   });
 }
 

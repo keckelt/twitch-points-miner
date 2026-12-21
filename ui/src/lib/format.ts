@@ -1,3 +1,5 @@
+import type { WatchReason } from "../api/types";
+
 const numberFormat = new Intl.NumberFormat();
 
 const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -36,6 +38,13 @@ export function formatCountdown(totalSeconds: number): string {
   const minutes = Math.floor(clamped / 60);
   const seconds = clamped % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** Human wording for why a streamer is being watched. */
+export function describeWatchReason(reason: WatchReason): string {
+  if (reason === "Streak") return "Streak window";
+  if ("Priority" in reason) return `Priority #${reason.Priority}`;
+  return `Config order #${reason.ConfigOrder}`;
 }
 
 export function formatPercent(value: number): string {

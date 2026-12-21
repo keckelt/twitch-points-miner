@@ -21,6 +21,7 @@ import {
   useSetMaxWatching,
   useSetWatchPriority,
   useSetWatchStreak,
+  useStreamerOrder,
   useWatchPriority,
   useWatchStreak,
 } from "../../api/queries";
@@ -40,6 +41,7 @@ export function WatchingTab() {
   const maxWatching = useMaxWatching();
   const watchStreak = useWatchStreak();
   const watchPriority = useWatchPriority();
+  const streamerOrder = useStreamerOrder();
 
   const setMaxWatching = useSetMaxWatching();
   const setWatchStreak = useSetWatchStreak();
@@ -75,6 +77,12 @@ export function WatchingTab() {
   const addable = useMemo(
     () => knownNames.filter((name) => !validPriority.includes(name)),
     [knownNames, validPriority],
+  );
+
+  // Without a priority list the miner falls back to the order in the config file.
+  const configOrder = useMemo(
+    () => (streamerOrder.data ?? []).filter((name) => knownNames.includes(name)),
+    [streamerOrder.data, knownNames],
   );
 
   const priorityDirty = JSON.stringify(validPriority) !== JSON.stringify(watchPriority.data ?? []);
@@ -151,9 +159,31 @@ export function WatchingTab() {
           </Text>
 
           {validPriority.length === 0 ? (
-            <Alert color="gray" icon={<IconInfoCircle size={16} />}>
-              No priority set. Live channels are picked in config order.
-            </Alert>
+            <Stack gap="xs">
+              <Alert color="gray" icon={<IconInfoCircle size={16} />}>
+                No priority set. Live channels are picked in config order, shown below. You can
+                still add channels here to override that order.
+              </Alert>
+              {configOrder.length > 0 && (
+                <>
+                  <Text size="sm" fw={500}>
+                    Current order (config file)
+                  </Text>
+                  <Stack gap={2}>
+                    {configOrder.map((name, index) => (
+                      <Text key={name} size="sm">
+                        {index + 1}. {name}
+                      </Text>
+                    ))}
+                  </Stack>
+                  <Group>
+                    <Button size="xs" variant="default" onClick={() => setPriority(configOrder)}>
+                      Edit this order as priority
+                    </Button>
+                  </Group>
+                </>
+              )}
+            </Stack>
           ) : (
             <WatchPriorityList items={validPriority} onChange={setPriority} />
           )}

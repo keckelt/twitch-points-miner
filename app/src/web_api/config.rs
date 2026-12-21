@@ -25,6 +25,7 @@ pub fn build(state: ApiState) -> RouterBuild {
         .route("/presets/", post(add_update_preset))
         .route("/presets/:name", delete(remove_preset))
         .route("/streamer/:name", post(update_streamer_config))
+        .route("/streamer_order", get(get_streamer_order))
         .route("/watch_priority", get(get_watch_priority))
         .route("/watch_priority/", post(update_watch_priority))
         .route("/max_watching", get(get_max_watching))
@@ -39,6 +40,7 @@ pub fn build(state: ApiState) -> RouterBuild {
         __path_get_presets,
         __path_add_update_preset,
         __path_remove_preset,
+        __path_get_streamer_order,
         __path_get_watch_priority,
         __path_update_watch_priority,
         __path_update_streamer_config,
@@ -249,6 +251,17 @@ async fn remove_preset(
     writer.config.presets.as_mut().unwrap().shift_remove(&name);
     writer.save_config("Remove preset").await?;
     Ok(())
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/config/streamer_order",
+    responses(
+        (status = 200, description = "Streamer names in config file order", body = Vec<String>),
+    )
+)]
+async fn get_streamer_order(State(data): State<ApiState>) -> Json<Vec<String>> {
+    Json(data.read().await.config.streamers.keys().cloned().collect())
 }
 
 #[utoipa::path(

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useAppState, useMaxWatching, useTimeline } from "../../api/queries";
 import { daysAgo, parseNaiveLocal, startOfToday, toRfc3339 } from "../../api/time";
 import type { TimelineResult } from "../../api/types";
+import { describeWatchReason } from "../../lib/format";
 
 export interface ChannelSummary {
   id: number;
@@ -19,6 +20,8 @@ export interface DashboardData {
   totalToday: number;
   liveCount: number;
   miningNames: string[];
+  /** Why each mined channel is watched, by channel name. */
+  miningReasons: Record<string, string>;
   /** Cumulative points gained today, as [timestamp, value] pairs. */
   sparkline: [number, number][];
 }
@@ -79,13 +82,25 @@ export function useDashboardData() {
     const today = startOfToday();
 
     if (!state) {
-      return { channels: [], totalToday: 0, liveCount: 0, miningNames: [], sparkline: [] };
+      return {
+        channels: [],
+        totalToday: 0,
+        liveCount: 0,
+        miningNames: [],
+        miningReasons: {},
+        sparkline: [],
+      };
     }
 
     // The backend only actually mines the first `max_watching` entries.
     const limit = maxWatching.data ?? 2;
     const miningNames = state.watching.slice(0, limit).map((s) => s.info.channelName);
     const miningSet = new Set(miningNames);
+    const miningReasons: Record<string, string> = {};
+    miningNames.forEach((name, index) => {
+      const reason = state.watching_reasons?.[index];
+      if (reason) miningReasons[name] = describeWatchReason(reason);
+    });
 
     const rowsByChannel = new Map<number, TimelineResult[]>();
     for (const row of rows) {
@@ -130,6 +145,7 @@ export function useDashboardData() {
       totalToday,
       liveCount: channels.filter((c) => c.live).length,
       miningNames,
+      miningReasons,
       sparkline,
     };
   }, [appState.data, timeline.data, maxWatching.data]);

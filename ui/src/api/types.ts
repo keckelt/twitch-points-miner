@@ -117,6 +117,9 @@ export interface StreamerState {
   points: number;
 }
 
+/** Why a streamer is being watched. Positions start at 1. */
+export type WatchReason = "Streak" | { Priority: number } | { ConfigOrder: number };
+
 export interface AppState {
   user_id: string;
   user_name: string;
@@ -125,6 +128,8 @@ export interface AppState {
   streamers: Record<string, StreamerState>;
   configs: Record<string, StreamerConfigRefWrapper>;
   watching: StreamerState[];
+  /** One entry per item in `watching`, same order. Missing on older backends. */
+  watching_reasons?: WatchReason[];
 }
 
 export interface LiveStreamer {
