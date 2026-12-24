@@ -140,6 +140,18 @@ async fn main() -> Result<()> {
         return Err(eyre!("No streamers in config file"));
     }
 
+    // A channel that was removed from the streamers list but is still in watch_priority must not
+    // stop the miner from starting, so drop it with a warning.
+    if let Some(priority) = c.watch_priority.as_mut() {
+        priority.retain(|item| {
+            let known = c.streamers.contains_key(item);
+            if !known {
+                warn!("Ignoring {item} in watch_priority, it is not in the streamers list");
+            }
+            known
+        });
+    }
+
     let c_original = c.clone();
     c.parse_and_validate()?;
 

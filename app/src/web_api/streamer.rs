@@ -252,6 +252,10 @@ async fn remove_streamer(
     writer.streamers.remove(&id);
     writer.config.streamers.shift_remove(&channel_name);
     writer.configs.remove(&channel_name);
+    // Keep watch_priority consistent, otherwise the miner refuses to start with this config
+    if let Some(priority) = writer.config.watch_priority.as_mut() {
+        priority.retain(|item| item != &channel_name);
+    }
 
     writer.save_config("Remove streamer").await?;
     ws::remove_streamer(&writer.ws_tx, id.as_str().parse().unwrap())
